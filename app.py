@@ -2,7 +2,6 @@
 import uuid
 from datetime import datetime, timedelta
 
-import gspread
 import pandas as pd
 import streamlit as st
 
@@ -270,7 +269,5 @@ def main() -> None:
 
 try:
     main()
-except ValueError as errore:
+except (ValueError, sheets.SheetApiError) as errore:
     st.error(str(errore))
-except gspread.exceptions.GSpreadException:
-    st.error("Non riesco a leggere o scrivere lo Sheet. Controlla i nomi dei fogli e la condivisione, poi riprova.")

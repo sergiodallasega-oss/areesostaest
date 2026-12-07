@@ -1,6 +1,6 @@
-"""Lettura e scrittura su Google Sheets tramite gspread e st.secrets."""
-import gspread
+"""Client verso il Google Apps Script collegato al Google Sheet."""
 import pandas as pd
+import requests
 import streamlit as st
 
 from config import (
@@ -18,19 +18,56 @@ from config import (
 from geo import valuta_coordinate
 
 
-def _apri_spreadsheet():
-    if "sheets" not in st.secrets or "spreadsheet_id" not in st.secrets["sheets"]:
-        raise ValueError("Configurazione mancante in secrets.toml: [sheets].spreadsheet_id.")
-    if "gcp_service_account" not in st.secrets:
-        raise ValueError("Configurazione mancante in secrets.toml: [gcp_service_account].")
-
-    credenziali = dict(st.secrets["gcp_service_account"])
-    client = gspread.service_account_from_dict(credenziali)
-    return client.open_by_key(st.secrets["sheets"]["spreadsheet_id"].strip())
+class SheetApiError(RuntimeError):
+    """Errore di comunicazione o risposta dal Web App Google Apps Script."""
 
 
-def _records_to_df(ws, colonne_obbligatorie: list[str] | None = None) -> pd.DataFrame:
-    valori = ws.get_all_values()
+def _config_api() -> tuple[str, str]:
+    if "apps_script" not in st.secrets:
+        raise ValueError("Configurazione mancante in secrets.toml: [apps_script].")
+    url = str(st.secrets["apps_script"].get("url", "")).strip()
+    token = str(st.secrets["apps_script"].get("token", "")).strip()
+    if not url or not token:
+        raise ValueError("Configurazione incompleta in secrets.toml: servono [apps_script].url e token.")
+    return url, token
+
+
+def _chiama_get(azione: str, foglio: str | None = None) -> dict:
+    url, token = _config_api()
+    params = {"action": azione, "token": token}
+    if foglio:
+        params["sheet"] = foglio
+    try:
+        resp = requests.get(url, params=params, timeout=30)
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception as exc:
+        raise SheetApiError(f"Errore di collegamento ad Apps Script: {exc}") from exc
+
+    if not isinstance(payload, dict) or not payload.get("ok"):
+        msg = payload.get("error") if isinstance(payload, dict) else "Risposta non valida."
+        raise SheetApiError(f"Apps Script ha restituito errore: {msg}")
+    return payload
+
+
+def _chiama_post(payload: dict) -> dict:
+    url, token = _config_api()
+    body = dict(payload)
+    body["token"] = token
+    try:
+        resp = requests.post(url, json=body, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as exc:
+        raise SheetApiError(f"Errore di scrittura verso Apps Script: {exc}") from exc
+
+    if not isinstance(data, dict) or not data.get("ok"):
+        msg = data.get("error") if isinstance(data, dict) else "Risposta non valida."
+        raise SheetApiError(f"Apps Script ha restituito errore: {msg}")
+    return data
+
+
+def _valori_to_df(valori: list[list], colonne_obbligatorie: list[str] | None = None) -> pd.DataFrame:
     if not valori:
         return pd.DataFrame(columns=colonne_obbligatorie or [])
     intestazioni = [str(c).strip() for c in valori[0]]
@@ -45,22 +82,21 @@ def _records_to_df(ws, colonne_obbligatorie: list[str] | None = None) -> pd.Data
         riga_dict = {}
         for idx, col in enumerate(intestazioni):
             if col:
-                riga_dict[col] = r[idx].strip() if idx < len(r) else ""
+                riga_dict[col] = str(r[idx]).strip() if idx < len(r) else ""
         normalizzate.append(riga_dict)
 
     df = pd.DataFrame(normalizzate, columns=[c for c in intestazioni if c])
     if colonne_obbligatorie:
         mancanti = [c for c in colonne_obbligatorie if c not in df.columns]
         if mancanti:
-            raise ValueError(f"Nel foglio '{ws.title}' mancano le colonne: {', '.join(mancanti)}.")
+            raise ValueError(f"Mancano le colonne: {', '.join(mancanti)}.")
     return df
 
 
 @st.cache_data(ttl=CACHE_TTL_S)
 def leggi_utenti() -> pd.DataFrame:
-    sh = _apri_spreadsheet()
-    ws = sh.worksheet(TAB_UTENTI)
-    df = _records_to_df(ws, COLONNE_UTENTI)
+    dati = _chiama_get("read_sheet", TAB_UTENTI)
+    df = _valori_to_df(dati.get("values", []), COLONNE_UTENTI)
     if "Ruolo" not in df.columns:
         df["Ruolo"] = "operatore"
     else:
@@ -73,10 +109,9 @@ def leggi_aree(squadra: str) -> pd.DataFrame:
     sq = str(squadra).strip().upper()
     if sq not in SQUADRE:
         raise ValueError(f"Squadra non riconosciuta: {squadra}.")
-    sh = _apri_spreadsheet()
     nome_tab = f"{PREFISSO_TAB_AREE}{sq}"
-    ws = sh.worksheet(nome_tab)
-    df = _records_to_df(ws, COLONNE_AREE)
+    dati = _chiama_get("read_sheet", nome_tab)
+    df = _valori_to_df(dati.get("values", []), COLONNE_AREE)
 
     if df.empty:
         df["lat"] = pd.Series(dtype="float64")
@@ -107,13 +142,11 @@ def leggi_aree(squadra: str) -> pd.DataFrame:
 
 @st.cache_data(ttl=CACHE_TTL_S)
 def leggi_lavorazioni() -> list[dict]:
-    sh = _apri_spreadsheet()
-    try:
-        ws = sh.worksheet(TAB_LAVORAZIONI)
-    except gspread.WorksheetNotFound:
+    dati = _chiama_get("read_sheet", TAB_LAVORAZIONI)
+    if not dati.get("exists", True):
         return [{"nome": nome, "unita": ""} for nome in LAVORAZIONI_DEFAULT]
 
-    df = _records_to_df(ws, ["Lavorazione"])
+    df = _valori_to_df(dati.get("values", []), ["Lavorazione"])
     if df.empty:
         return [{"nome": nome, "unita": ""} for nome in LAVORAZIONI_DEFAULT]
 
@@ -133,13 +166,11 @@ def leggi_lavorazioni() -> list[dict]:
 
 @st.cache_data(ttl=CACHE_TTL_S)
 def leggi_registro() -> pd.DataFrame:
-    sh = _apri_spreadsheet()
-    try:
-        ws = sh.worksheet(TAB_REGISTRO)
-    except gspread.WorksheetNotFound:
+    dati = _chiama_get("read_sheet", TAB_REGISTRO)
+    if not dati.get("exists", True):
         return pd.DataFrame(columns=COLONNE_REGISTRO)
 
-    df = _records_to_df(ws)
+    df = _valori_to_df(dati.get("values", []))
     if df.empty:
         return pd.DataFrame(columns=COLONNE_REGISTRO)
 
@@ -170,16 +201,9 @@ def leggi_registro() -> pd.DataFrame:
 def salva_registrazione(righe: list[list]) -> None:
     if not righe:
         return
-    sh = _apri_spreadsheet()
-    try:
-        ws = sh.worksheet(TAB_REGISTRO)
-    except gspread.WorksheetNotFound:
-        ws = sh.add_worksheet(title=TAB_REGISTRO, rows=1000, cols=len(COLONNE_REGISTRO))
-        ws.append_row(COLONNE_REGISTRO, value_input_option="USER_ENTERED")
-
-    intestazioni = [str(c).strip() for c in ws.row_values(1)]
-    if not intestazioni:
-        ws.append_row(COLONNE_REGISTRO, value_input_option="USER_ENTERED")
-
-    ws.append_rows(righe, value_input_option="USER_ENTERED")
+    _chiama_post({
+        "action": "append_registro",
+        "headers": COLONNE_REGISTRO,
+        "rows": righe,
+    })
     leggi_registro.clear()

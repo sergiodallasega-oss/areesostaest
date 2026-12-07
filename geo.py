@@ -8,7 +8,6 @@ from config import BBOX
 def _pulito(valore) -> str:
     if valore is None:
         return ""
-    # Gestisce eventuali float NaN provenienti da pandas
     try:
         if isinstance(valore, float) and math.isnan(valore):
             return ""
@@ -44,9 +43,8 @@ def valuta_coordinate(lat_raw, lon_raw):
     if not lat_str and not lon_str:
         return None, None, "mancante"
 
-    # Coppia "lat, lon" in un'unica cella
     if lat_str and not lon_str and ("." in lat_str or ";" in lat_str or ", " in lat_str):
-        parti = re.split(r"\s*[;,]+\s*", lat_str)
+        parti = re.split(r"\s*[;,]\s*", lat_str)
         if len(parti) == 2:
             lat_str, lon_str = parti
 
