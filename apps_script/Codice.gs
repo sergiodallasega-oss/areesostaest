@@ -1,10 +1,10 @@
 // ============================================================================
 // CONFIGURAZIONE
 // ============================================================================
-// Inserisci qui lo stesso identico token presente in .streamlit/secrets.toml
+// Deve essere IDENTICO al valore di "token" dentro .streamlit/secrets.toml
 const TOKEN_SEGRETO = "areesostaest2026!";
 
-// Nome del foglio in cui vengono salvate le registrazioni (deve coincidere con TAB_REGISTRO in config.py)
+// Nome del foglio di registro (deve coincidere con TAB_REGISTRO in config.py)
 const NOME_TAB_REGISTRO = "Registro";
 
 
@@ -19,7 +19,7 @@ function rispostaJson(dati) {
 }
 
 function tokenValido(tokenRicevuto) {
-  if (!TOKEN_SEGRETO || TOKEN_SEGRETO === "areesostaest2026!") {
+  if (!TOKEN_SEGRETO) {
     return false;
   }
   return String(tokenRicevuto || "").trim() === TOKEN_SEGRETO;
@@ -35,7 +35,7 @@ function doGet(e) {
     const p = (e && e.parameter) ? e.parameter : {};
 
     if (!tokenValido(p.token)) {
-      return rispostaJson({ ok: false, error: "Token non valido o non configurato." });
+      return rispostaJson({ ok: false, error: "Token non valido." });
     }
 
     const azione = String(p.action || "").trim();
@@ -49,8 +49,6 @@ function doGet(e) {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const foglio = ss.getSheetByName(nomeFoglio);
 
-      // Se il foglio non esiste ancora (es. Registro al primo avvio o Lavorazioni),
-      // restituisce exists: false come atteso da sheets.py
       if (!foglio) {
         return rispostaJson({ ok: true, exists: false, values: [] });
       }
@@ -61,8 +59,6 @@ function doGet(e) {
         return rispostaJson({ ok: true, exists: true, values: [] });
       }
 
-      // getDisplayValues() legge esattamente ciò che è visibile nelle celle come testo,
-      // evitando problemi di fuso orario o conversioni automatiche di date/numeri
       const valori = foglio.getRange(1, 1, ultimaRiga, ultimaColonna).getDisplayValues();
       return rispostaJson({ ok: true, exists: true, values: valori });
     }
@@ -80,7 +76,6 @@ function doGet(e) {
 // ============================================================================
 
 function doPost(e) {
-  // LockService evita sovrascritture se due squadre salvano nello stesso secondo
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
@@ -92,7 +87,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
 
     if (!tokenValido(body.token)) {
-      return rispostaJson({ ok: false, error: "Token non valido o non configurato." });
+      return rispostaJson({ ok: false, error: "Token non valido." });
     }
 
     const azione = String(body.action || "").trim();
@@ -106,12 +101,10 @@ function doPost(e) {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       let foglio = ss.getSheetByName(NOME_TAB_REGISTRO);
 
-      // Crea automaticamente il tab Registro se non esiste ancora
       if (!foglio) {
         foglio = ss.insertSheet(NOME_TAB_REGISTRO);
       }
 
-      // Scrive le intestazioni se il foglio è vuoto
       if (foglio.getLastRow() === 0 && Array.isArray(body.headers) && body.headers.length > 0) {
         foglio.appendRow(body.headers);
         foglio.getRange(1, 1, 1, body.headers.length).setFontWeight("bold");
@@ -123,7 +116,6 @@ function doPost(e) {
       const numColonne = righe[0].length;
 
       const intervallo = foglio.getRange(rigaInizio, 1, numRighe, numColonne);
-      // Imposta formato testo semplice sulle colonne testuali/date per evitare alterazioni automatiche
       intervallo.setNumberFormat("@");
       intervallo.setValues(righe);
 
