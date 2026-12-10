@@ -40,11 +40,17 @@ def _chiama_get(azione: str, foglio: str | None = None) -> dict:
     try:
         resp = requests.get(url, params=params, timeout=30)
         resp.raise_for_status()
-        payload = resp.json()
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            # Mostra l'URL finale (senza token) e i primi 300 caratteri dell'HTML ricevuto
+            url_pulito = resp.url.split("?")[0]
+            anteprima = resp.text[:300].replace("\n", " ")
+            raise SheetApiError(
+                f"Risposta HTML (status {resp.status_code}) da {url_pulito}: {anteprima}"
+            ) from exc
     except requests.RequestException as exc:
         raise SheetApiError(f"Errore di rete verso Apps Script ({type(exc).__name__}).") from exc
-    except ValueError as exc:
-        raise SheetApiError("Risposta non JSON ricevuta da Apps Script.") from exc
 
     if not isinstance(payload, dict) or not payload.get("ok"):
         msg = payload.get("error") if isinstance(payload, dict) else "Risposta non valida."
