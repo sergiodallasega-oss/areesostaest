@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-import auth
 import sheets
 from config import MAX_TENTATIVI_LOGIN, SQUADRE, TZ
 from geo import km_percorso
@@ -26,14 +25,13 @@ st.markdown(
 )
 
 
-# --- Accesso -----------------------------------------------------------------
+# --- Accesso (senza PIN momentaneamente) ------------------------------------
 
 def schermata_login() -> None:
     st.title("Aree di sosta")
-    st.caption("Accedi con il tuo PIN a 4 cifre per registrare le lavorazioni della squadra.")
+    st.caption("Inserisci il tuo nome utente per registrare le lavorazioni della squadra.")
     with st.form("login"):
         utente = st.text_input("Utente")
-        pin = st.text_input("PIN (4 cifre)", type="password", max_chars=4)
         invia = st.form_submit_button("Entra", type="primary")
     if not invia:
         return
@@ -42,26 +40,31 @@ def schermata_login() -> None:
         st.error("Troppi tentativi falliti. Ricarica la pagina e riprova.")
         return
 
-    if not auth.pin_valido(pin):
-        st.session_state["tentativi"] = st.session_state.get("tentativi", 0) + 1
-        st.error("Inserisci un PIN valido di 4 cifre.")
+    utente_pulito = utente.strip().lower()
+    if not utente_pulito:
+        st.error("Inserisci il nome utente.")
         return
 
     utenti = sheets.leggi_utenti()
-    riga = utenti[utenti["Utente"].str.strip().str.lower() == utente.strip().lower()]
-    if not riga.empty and auth.verifica(pin, riga.iloc[0]["Password_hash"]):
+    riga = utenti[utenti["Utente"].str.strip().str.lower() == utente_pulito]
+
+    if not riga.empty:
         r = riga.iloc[0]
         ruolo = str(r["Ruolo"]).strip().lower() or "operatore"
         squadra = str(r["Squadra"]).strip().upper()
         if ruolo != "admin" and squadra not in SQUADRE:
             st.error("Questo utente non ha una squadra valida. Contatta l'amministratore.")
             return
-        st.session_state["utente"] = {"nome": str(r["Utente"]).strip(), "squadra": squadra, "ruolo": ruolo}
+        st.session_state["utente"] = {
+            "nome": str(r["Utente"]).strip(),
+            "squadra": squadra,
+            "ruolo": ruolo,
+        }
         st.session_state["tentativi"] = 0
         st.rerun()
     else:
         st.session_state["tentativi"] = st.session_state.get("tentativi", 0) + 1
-        st.error("Utente o PIN non corretti.")
+        st.error("Utente non trovato.")
 
 
 # --- Registrazione -----------------------------------------------------------
@@ -91,10 +94,16 @@ def pagina_registra(u: dict, squadra: str) -> None:
         & (registro["ID_Area"] == str(area["ID"]))
     ]
     if not gia.empty:
-        st.warning("In questa data per quest'area risultano già: " + ", ".join(sorted(gia["Lavorazione"].unique())) + ".")
+        st.warning(
+            "In questa data per quest'area risultano già: "
+            + ", ".join(sorted(gia["Lavorazione"].unique()))
+            + "."
+        )
 
-    chiave = f"{squadra}_{area['ID']}"
-    with st.form("registrazione", clear_on_submit=True):
+    reset_idx = st.session_state.get("form_reset_idx", 0)
+    chiave = f"{squadra}_{area['ID']}_{reset_idx}"
+
+    with st.form("registrazione"):
         st.markdown("**Lavorazioni svolte**")
         scelte = {}
         for i, lav in enumerate(lavorazioni):
@@ -102,15 +111,18 @@ def pagina_registra(u: dict, squadra: str) -> None:
             quantita = 0.0
             if lav["unita"]:
                 quantita = st.number_input(
-                    f"Quantità – {lav['nome']} ({lav['unita']})",
-                    min_value=0.0, step=1.0, key=f"q_{chiave}_{i}",
+                    f"Quantità – {lav['nome']} ({lav['unita']}) [opzionale]",
+                    min_value=0.0,
+                    step=1.0,
+                    key=f"q_{chiave}_{i}",
                 )
             scelte[lav["nome"]] = (fatta, quantita)
-        note = st.text_area("Note", height=80)
+        note = st.text_area("Note", height=80, key=f"note_{chiave}")
         invia = st.form_submit_button("Salva registrazione", type="primary")
 
     if not invia:
         return
+
     svolte = [(nome, q) for nome, (fatta, q) in scelte.items() if fatta]
     if not svolte:
         st.error("Seleziona almeno una lavorazione.")
@@ -119,13 +131,26 @@ def pagina_registra(u: dict, squadra: str) -> None:
     adesso = datetime.now(TZ)
     id_reg = uuid.uuid4().hex[:12]
     righe = [
-        [id_reg, data.isoformat(), adesso.strftime("%H:%M:%S"), squadra, u["nome"],
-         str(area["ID"]), area["Comune"], area["Nome"], area["Tipo"],
-         nome, q if q > 0 else "", note.strip()]
+        [
+            id_reg,
+            data.isoformat(),
+            adesso.strftime("%H:%M:%S"),
+            squadra,
+            u["nome"],
+            str(area["ID"]),
+            area["Comune"],
+            area["Nome"],
+            area["Tipo"],
+            nome,
+            q if q > 0 else "",
+            note.strip(),
+        ]
         for nome, q in svolte
     ]
     sheets.salva_registrazione(righe)
-    st.success(f"Salvato: {area['Nome']} – {len(svolte)} lavorazioni.")
+    st.session_state["form_reset_idx"] = reset_idx + 1
+    st.toast(f"Salvato: {area['Nome']} ({len(svolte)} lavorazioni)", icon="✅")
+    st.rerun()
 
 
 # --- Riepilogo di oggi -------------------------------------------------------
@@ -204,13 +229,14 @@ def pagina_dashboard(u: dict) -> None:
     c3.metric("Lavorazioni", len(df))
 
     st.markdown("#### Lavorazioni eseguite")
-    st.bar_chart(df.groupby("Lavorazione").size().rename("Eseguite"))
+    st.bar_chart(df.groupby("Lavorazione").size().sort_values(ascending=False).rename("Eseguite"))
     st.markdown("#### Registrazioni per giorno")
     st.bar_chart(df.groupby("Data_dt")["ID_Registrazione"].nunique().rename("Registrazioni"))
     st.markdown("#### Registrazioni per comune")
-    st.bar_chart(df.groupby("Comune")["ID_Registrazione"].nunique().rename("Registrazioni"))
+    st.bar_chart(df.groupby("Comune")["ID_Registrazione"].nunique().sort_values(ascending=False).rename("Registrazioni"))
 
-    quantita = df.dropna(subset=["Quantita"]).groupby("Lavorazione")["Quantita"].sum()
+    df["Quantita_num"] = pd.to_numeric(df["Quantita"], errors="coerce")
+    quantita = df.dropna(subset=["Quantita_num"]).groupby("Lavorazione")["Quantita_num"].sum()
     if not quantita.empty:
         st.markdown("#### Quantità totali")
         st.dataframe(quantita.rename("Totale"))
@@ -229,7 +255,7 @@ def pagina_dashboard(u: dict) -> None:
 
     st.download_button(
         "Scarica i dati (CSV)",
-        df.drop(columns=["Data_dt"]).to_csv(index=False, sep=";").encode("utf-8-sig"),
+        df.drop(columns=["Data_dt", "Quantita_num"]).to_csv(index=False, sep=";").encode("utf-8-sig"),
         file_name=f"registro_{inizio.isoformat()}_{fine.isoformat()}.csv",
         mime="text/csv",
     )
@@ -271,3 +297,5 @@ try:
     main()
 except (ValueError, sheets.SheetApiError) as errore:
     st.error(str(errore))
+except Exception:
+    st.error("Si è verificato un errore imprevisto. Ricarica la pagina o contatta l'amministratore.")
