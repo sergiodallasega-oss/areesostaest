@@ -41,8 +41,10 @@ def _chiama_get(azione: str, foglio: str | None = None) -> dict:
         resp = requests.get(url, params=params, timeout=30)
         resp.raise_for_status()
         payload = resp.json()
-    except Exception as exc:
-        raise SheetApiError(f"Errore di collegamento ad Apps Script: {exc}") from exc
+    except requests.RequestException as exc:
+        raise SheetApiError(f"Errore di rete verso Apps Script ({type(exc).__name__}).") from exc
+    except ValueError as exc:
+        raise SheetApiError("Risposta non JSON ricevuta da Apps Script.") from exc
 
     if not isinstance(payload, dict) or not payload.get("ok"):
         msg = payload.get("error") if isinstance(payload, dict) else "Risposta non valida."
@@ -58,8 +60,10 @@ def _chiama_post(payload: dict) -> dict:
         resp = requests.post(url, json=body, timeout=30)
         resp.raise_for_status()
         data = resp.json()
-    except Exception as exc:
-        raise SheetApiError(f"Errore di scrittura verso Apps Script: {exc}") from exc
+    except requests.RequestException as exc:
+        raise SheetApiError(f"Errore di scrittura verso Apps Script ({type(exc).__name__}).") from exc
+    except ValueError as exc:
+        raise SheetApiError("Risposta non JSON ricevuta da Apps Script.") from exc
 
     if not isinstance(data, dict) or not data.get("ok"):
         msg = data.get("error") if isinstance(data, dict) else "Risposta non valida."
@@ -71,26 +75,29 @@ def _valori_to_df(valori: list[list], colonne_obbligatorie: list[str] | None = N
     if not valori:
         return pd.DataFrame(columns=colonne_obbligatorie or [])
     intestazioni = [str(c).strip() for c in valori[0]]
+    colonne_valide = [c for c in intestazioni if c]
+
+    if colonne_obbligatorie:
+        mancanti = [c for c in colonne_obbligatorie if c not in colonne_valide]
+        if mancanti:
+            raise ValueError(f"Mancano le colonne: {', '.join(mancanti)}.")
+
     righe = valori[1:]
     if not righe:
-        return pd.DataFrame(columns=intestazioni)
+        return pd.DataFrame(columns=colonne_valide)
 
     normalizzate = []
     for r in righe:
         if not any(str(c).strip() for c in r):
             continue
-        riga_dict = {}
-        for idx, col in enumerate(intestazioni):
-            if col:
-                riga_dict[col] = str(r[idx]).strip() if idx < len(r) else ""
+        riga_dict = {
+            col: (str(r[idx]).strip() if idx < len(r) else "")
+            for idx, col in enumerate(intestazioni)
+            if col
+        }
         normalizzate.append(riga_dict)
 
-    df = pd.DataFrame(normalizzate, columns=[c for c in intestazioni if c])
-    if colonne_obbligatorie:
-        mancanti = [c for c in colonne_obbligatorie if c not in df.columns]
-        if mancanti:
-            raise ValueError(f"Mancano le colonne: {', '.join(mancanti)}.")
-    return df
+    return pd.DataFrame(normalizzate, columns=colonne_valide)
 
 
 @st.cache_data(ttl=CACHE_TTL_S)
@@ -119,10 +126,8 @@ def leggi_aree(squadra: str) -> pd.DataFrame:
         df["stato_coord"] = pd.Series(dtype="str")
         return df
 
-    df["ID"] = df["ID"].astype(str).str.strip()
-    df["Comune"] = df["Comune"].astype(str).str.strip()
-    df["Nome"] = df["Nome"].astype(str).str.strip()
-    df["Tipo"] = df["Tipo"].astype(str).str.strip()
+    for col in ("ID", "Comune", "Nome", "Tipo"):
+        df[col] = df[col].astype(str).str.strip()
 
     col_lat = df["Latitudine"] if "Latitudine" in df.columns else pd.Series([""] * len(df))
     col_lon = df["Longitudine"] if "Longitudine" in df.columns else pd.Series([""] * len(df))
@@ -178,23 +183,15 @@ def leggi_registro() -> pd.DataFrame:
         if col not in df.columns:
             df[col] = ""
 
-    df["ID_Registrazione"] = df["ID_Registrazione"].astype(str).str.strip()
-    df["Data"] = df["Data"].astype(str).str.strip()
-    df["Ora"] = df["Ora"].astype(str).str.strip()
-    df["Squadra"] = df["Squadra"].astype(str).str.strip().str.upper()
-    df["Operatore"] = df["Operatore"].astype(str).str.strip()
-    df["ID_Area"] = df["ID_Area"].astype(str).str.strip()
-    df["Comune"] = df["Comune"].astype(str).str.strip()
-    df["Nome_Area"] = df["Nome_Area"].astype(str).str.strip()
-    df["Tipo"] = df["Tipo"].astype(str).str.strip()
-    df["Lavorazione"] = df["Lavorazione"].astype(str).str.strip()
-    df["Note"] = df["Note"].astype(str).str.strip()
+    colonne_testo = [c for c in COLONNE_REGISTRO if c != "Quantita"]
+    for col in colonne_testo:
+        df[col] = df[col].astype(str).str.strip()
+    df["Squadra"] = df["Squadra"].str.upper()
 
-    quantita_num = pd.to_numeric(
+    df["Quantita"] = pd.to_numeric(
         df["Quantita"].astype(str).str.replace(",", ".", regex=False).str.strip(),
         errors="coerce",
     )
-    df["Quantita"] = quantita_num
     return df[COLONNE_REGISTRO]
 
 
