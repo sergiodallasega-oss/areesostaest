@@ -1,81 +1,139 @@
-const TOKEN_ATTESO = PropertiesService.getScriptProperties().getProperty("API_TOKEN") || "";
+// ============================================================================
+// CONFIGURAZIONE
+// ============================================================================
+// Inserisci qui lo stesso identico token presente in .streamlit/secrets.toml
+const TOKEN_SEGRETO = "areesostaest2026!";
 
-function _jsonResponse(obj) {
+// Nome del foglio in cui vengono salvate le registrazioni (deve coincidere con TAB_REGISTRO in config.py)
+const NOME_TAB_REGISTRO = "Registro";
+
+
+// ============================================================================
+// FUNZIONI DI SUPPORTO
+// ============================================================================
+
+function rispostaJson(dati) {
   return ContentService
-    .createTextOutput(JSON.stringify(obj))
+    .createTextOutput(JSON.stringify(dati))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function _tokenValido(token) {
-  return Boolean(TOKEN_ATTESO) && String(token || "").trim() === TOKEN_ATTESO;
+function tokenValido(tokenRicevuto) {
+  if (!TOKEN_SEGRETO || TOKEN_SEGRETO === "areesostaest2026!") {
+    return false;
+  }
+  return String(tokenRicevuto || "").trim() === TOKEN_SEGRETO;
 }
+
+
+// ============================================================================
+// LETTURA DATI (GET)
+// ============================================================================
 
 function doGet(e) {
-  const params = (e && e.parameter) || {};
-  if (!_tokenValido(params.token)) {
-    return _jsonResponse({ ok: false, error: "Token non valido." });
-  }
+  try {
+    const p = (e && e.parameter) ? e.parameter : {};
 
-  const action = String(params.action || "").trim();
-  const sheetName = String(params.sheet || "").trim();
-  if (action !== "read_sheet" || !sheetName) {
-    return _jsonResponse({ ok: false, error: "Parametri non validi." });
-  }
+    if (!tokenValido(p.token)) {
+      return rispostaJson({ ok: false, error: "Token non valido o non configurato." });
+    }
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ws = ss.getSheetByName(sheetName);
-  if (!ws) {
-    return _jsonResponse({ ok: true, exists: false, values: [] });
-  }
+    const azione = String(p.action || "").trim();
 
-  const values = ws.getDataRange().getDisplayValues();
-  return _jsonResponse({ ok: true, exists: true, values: values });
+    if (azione === "read_sheet") {
+      const nomeFoglio = String(p.sheet || "").trim();
+      if (!nomeFoglio) {
+        return rispostaJson({ ok: false, error: "Parametro 'sheet' mancante." });
+      }
+
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const foglio = ss.getSheetByName(nomeFoglio);
+
+      // Se il foglio non esiste ancora (es. Registro al primo avvio o Lavorazioni),
+      // restituisce exists: false come atteso da sheets.py
+      if (!foglio) {
+        return rispostaJson({ ok: true, exists: false, values: [] });
+      }
+
+      const ultimaRiga = foglio.getLastRow();
+      const ultimaColonna = foglio.getLastColumn();
+      if (ultimaRiga === 0 || ultimaColonna === 0) {
+        return rispostaJson({ ok: true, exists: true, values: [] });
+      }
+
+      // getDisplayValues() legge esattamente ciò che è visibile nelle celle come testo,
+      // evitando problemi di fuso orario o conversioni automatiche di date/numeri
+      const valori = foglio.getRange(1, 1, ultimaRiga, ultimaColonna).getDisplayValues();
+      return rispostaJson({ ok: true, exists: true, values: valori });
+    }
+
+    return rispostaJson({ ok: false, error: "Azione GET non supportata: " + azione });
+
+  } catch (err) {
+    return rispostaJson({ ok: false, error: err.message });
+  }
 }
 
+
+// ============================================================================
+// SCRITTURA DATI (POST)
+// ============================================================================
+
 function doPost(e) {
-  let body = {};
-  try {
-    body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-  } catch (err) {
-    return _jsonResponse({ ok: false, error: "JSON non valido." });
-  }
-
-  if (!_tokenValido(body.token)) {
-    return _jsonResponse({ ok: false, error: "Token non valido." });
-  }
-
-  const action = String(body.action || "").trim();
-  if (action !== "append_registro") {
-    return _jsonResponse({ ok: false, error: "Azione non supportata." });
-  }
-
-  const rows = Array.isArray(body.rows) ? body.rows : [];
-  if (rows.length === 0) {
-    return _jsonResponse({ ok: true, appended: 0 });
-  }
-
-  const headers = Array.isArray(body.headers) && body.headers.length > 0
-    ? body.headers
-    : [
-        "ID_Registrazione", "Data", "Ora", "Squadra", "Operatore",
-        "ID_Area", "Comune", "Nome_Area", "Tipo",
-        "Lavorazione", "Quantita", "Note",
-      ];
-
+  // LockService evita sovrascritture se due squadre salvano nello stesso secondo
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let ws = ss.getSheetByName("Registro");
-    if (!ws) {
-      ws = ss.insertSheet("Registro");
+    lock.waitLock(15000);
+
+    if (!e || !e.postData || !e.postData.contents) {
+      return rispostaJson({ ok: false, error: "Nessun dato ricevuto." });
     }
-    if (ws.getLastRow() === 0) {
-      ws.appendRow(headers);
+
+    const body = JSON.parse(e.postData.contents);
+
+    if (!tokenValido(body.token)) {
+      return rispostaJson({ ok: false, error: "Token non valido o non configurato." });
     }
-    const startRow = ws.getLastRow() + 1;
-    ws.getRange(startRow, 1, rows.length, headers.length).setValues(rows);
-    return _jsonResponse({ ok: true, appended: rows.length });
+
+    const azione = String(body.action || "").trim();
+
+    if (azione === "append_registro") {
+      const righe = body.rows;
+      if (!Array.isArray(righe) || righe.length === 0) {
+        return rispostaJson({ ok: true, inserted: 0 });
+      }
+
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      let foglio = ss.getSheetByName(NOME_TAB_REGISTRO);
+
+      // Crea automaticamente il tab Registro se non esiste ancora
+      if (!foglio) {
+        foglio = ss.insertSheet(NOME_TAB_REGISTRO);
+      }
+
+      // Scrive le intestazioni se il foglio è vuoto
+      if (foglio.getLastRow() === 0 && Array.isArray(body.headers) && body.headers.length > 0) {
+        foglio.appendRow(body.headers);
+        foglio.getRange(1, 1, 1, body.headers.length).setFontWeight("bold");
+        foglio.setFrozenRows(1);
+      }
+
+      const rigaInizio = foglio.getLastRow() + 1;
+      const numRighe = righe.length;
+      const numColonne = righe[0].length;
+
+      const intervallo = foglio.getRange(rigaInizio, 1, numRighe, numColonne);
+      // Imposta formato testo semplice sulle colonne testuali/date per evitare alterazioni automatiche
+      intervallo.setNumberFormat("@");
+      intervallo.setValues(righe);
+
+      return rispostaJson({ ok: true, inserted: numRighe });
+    }
+
+    return rispostaJson({ ok: false, error: "Azione POST non supportata: " + azione });
+
+  } catch (err) {
+    return rispostaJson({ ok: false, error: err.message });
   } finally {
     lock.releaseLock();
   }
