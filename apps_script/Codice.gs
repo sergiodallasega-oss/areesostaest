@@ -130,3 +130,6 @@ function doPost(e) {
     lock.releaseLock();
   }
 }
+```[cite: 9]
+
+Ricordati poi di aggiornare la distribuzione in Apps Script (*Gestisci distribuzioni → Modifica → Nuova versione → Esegui distribuzione*) in modo che la modifica venga applicata alla Web App[cite: 2].
