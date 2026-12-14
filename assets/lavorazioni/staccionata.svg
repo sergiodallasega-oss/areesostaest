@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
+  <title id="title">Manutenzione staccionate</title>
+  <path d="M24 49h112v12H24zm0 28h112v12H24z" fill="#bd7740" stroke="#304441" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M36 41h15v61H36zm76 0h15v61h-15z" fill="#ce8950" stroke="#304441" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m88 19 10-9 14 3-2 10-9 6-5 21-9-3 5-21z" fill="#cbd4d2" stroke="#263e46" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m100 28 15 17 19 19-8 8-19-20-17-15" fill="#bd7740" stroke="#304441" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="44" cy="55" r="3" fill="#304441"/><circle cx="120" cy="82" r="3" fill="#304441"/>
+</svg>

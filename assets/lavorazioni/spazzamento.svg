@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
+  <title id="title">Spazzamento foglie</title>
+  <path d="m101 20-38 61" stroke="#8b572e" stroke-width="9" stroke-linecap="round"/>
+  <path d="m57 73 25 15-19 28q-13-2-26-12z" fill="#d7994c" stroke="#71432e" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m49 86 13 9m-19-2 13 9m-5-23 12 9" stroke="#9d5938" stroke-width="3" stroke-linecap="round"/>
+  <path d="M23 104q8-10 17 0l-3 10q-12 2-14-10zm82-11q10-12 20-1l-5 12q-13 2-15-11zm-8 19q8-10 17-2l-4 10q-12 1-13-8z" fill="#dc7847" stroke="#74412d" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m32 103 8 4m68-13 8 5m-14 21 9 3" stroke="#a94e37" stroke-width="3" stroke-linecap="round"/>
+</svg>

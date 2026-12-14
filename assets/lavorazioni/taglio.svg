@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
+  <title id="title">Taglio erba</title>
+  <path d="M18 105q9-23 17 0 8-36 17 0 9-27 17 0" fill="#78b54d" stroke="#315d3b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 83h48l13 17H38z" fill="#55a84b" stroke="#263b35" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m88 83 21-40q4-6 10-2l5 4-24 42" fill="none" stroke="#34413d" stroke-width="7" stroke-linecap="round"/>
+  <path d="M108 42q-3-9 5-11h25q9 0 9 9l-5 5h-27" fill="none" stroke="#d4a940" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="53" cy="106" r="9" fill="#e2b447" stroke="#303b37" stroke-width="4"/>
+  <circle cx="93" cy="106" r="9" fill="#e2b447" stroke="#303b37" stroke-width="4"/>
+  <path d="m75 83 8-15h20l-8 15" fill="#82c552" stroke="#263b35" stroke-width="4" stroke-linejoin="round"/>
+</svg>

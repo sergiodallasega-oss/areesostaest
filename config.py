@@ -22,6 +22,15 @@ LAVORAZIONI_DEFAULT = [
     "altro",
 ]
 
+# Icone mostrate nella schermata di registrazione.
+ICONE_LAVORAZIONI = {
+    "taglio": "taglio.svg",
+    "rifiuti": "rifiuti.svg",
+    "spazzamento": "spazzamento.svg",
+    "arredi": "arredi.svg",
+    "staccionat": "staccionata.svg",
+}
+
 COLONNE_AREE = ["Comune", "Nome", "ID", "Tipo"]  # obbligatorie; le coordinate sono facoltative
 COLONNE_UTENTI = ["Utente", "Squadra", "Password_hash", "Ruolo"]
 
