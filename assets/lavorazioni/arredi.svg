@@ -1,7 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
   <title id="title">Manutenzione arredi</title>
-  <path d="M28 42h94v12H28zM34 59h84v12H34zM40 76h72v11H40z" fill="#bd7740" stroke="#27413d" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M37 88v22m76-22v22M31 49l7 42m81-42-7 42" fill="none" stroke="#377458" stroke-width="7" stroke-linecap="round"/>
-  <path d="m91 36 22 22m-4-25 8-9 10 3-4 10-8 5m-19 18-9 7 6-10" fill="#c8d4d1" stroke="#263e46" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="48" cy="48" r="2.5" fill="#263e46"/><circle cx="101" cy="65" r="2.5" fill="#263e46"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 50h112" fill="none" stroke="#D77F35" stroke-width="10"/>
+    <path d="M32 70h112" fill="none" stroke="#D77F35" stroke-width="10"/>
+    <path d="M22 91h112" fill="none" stroke="#D77F35" stroke-width="10"/>
+    <path d="M43 40v73" fill="none" stroke="#3E5B73" stroke-width="7"/>
+    <path d="M111 40v73" fill="none" stroke="#3E5B73" stroke-width="7"/>
+    <path d="M111 91l18 26" fill="none" stroke="#3E5B73" stroke-width="7"/>
+    <circle cx="111" cy="91" r="13" fill="#547A91" stroke="#263D4B" stroke-width="4"/>
+    <circle cx="111" cy="91" r="5" fill="#F7C86A"/>
+  </g>
 </svg>

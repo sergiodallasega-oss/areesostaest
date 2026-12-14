@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
-  <title id="title">Raccolta rifiuti</title>
-  <path d="M48 38h64l-6 72H54z" fill="#56a98e" stroke="#244553" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M42 34h76v12H42zM61 27q2-12 15-12h8q13 0 15 12" fill="#59ba94" stroke="#244553" stroke-width="5" stroke-linejoin="round"/>
-  <path d="m69 65 9-8 8 9m-17-1-2 11 11 1m10-11 8 7-7 9m7-16-9-5" fill="none" stroke="#f4f4e9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m109 92 8-20 9 4-8 20-8 6z" fill="#d4a940" stroke="#244553" stroke-width="4" stroke-linejoin="round"/>
-  <path d="m119 73 4-11q2-5 7-3t3 7l-4 12" fill="#c8d6d3" stroke="#244553" stroke-width="4" stroke-linecap="round"/>
-  <path d="M42 110h78" stroke="#244553" stroke-width="5" stroke-linecap="round"/>
+  <title id="title">Controllo rifiuti</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 46h64l-8 59H60z" fill="#20A789" stroke="#20A789" stroke-width="4"/>
+    <path d="M48 34h72l-3 13H51z" fill="#20A789" stroke="#20A789" stroke-width="3"/>
+    <path d="M68 34c0-8 7-14 16-14h12c9 0 16 6 16 14" fill="#20A789" stroke="#20A789" stroke-width="3"/>
+    <path d="m68 89 9-19 9 19zm25 0 9-19 9 19z" fill="#E8F6F2"/>
+    <circle cx="116" cy="96" r="20" fill="#F7FBFA" stroke="#355A71" stroke-width="7"/>
+    <path d="m130 111 19 19" fill="none" stroke="#355A71" stroke-width="7"/>
+    <path d="m106 96 8 8 15-17" fill="none" stroke="#20A789" stroke-width="5"/>
+  </g>
 </svg>
