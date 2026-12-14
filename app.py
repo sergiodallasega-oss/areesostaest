@@ -1,15 +1,17 @@
 """App per registrare le lavorazioni giornaliere nelle aree di sosta."""
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 import sheets
-from config import MAX_TENTATIVI_LOGIN, SQUADRE, TZ
+from config import ICONE_LAVORAZIONI, MAX_TENTATIVI_LOGIN, SQUADRE, TZ
 from geo import km_percorso
 
 COL_KM = "Km in linea d'aria"
+DIR_ICONE = Path(__file__).parent / "assets" / "lavorazioni"
 
 st.set_page_config(page_title="Aree di sosta", page_icon="🅿️", initial_sidebar_state="collapsed")
 
@@ -67,6 +69,15 @@ def schermata_login() -> None:
         st.error("Utente non trovato.")
 
 
+def icona_lavorazione(nome: str) -> Path:
+    """Restituisce l'icona più adatta, anche per nomi configurati nel foglio."""
+    nome_normalizzato = nome.casefold()
+    for parola, file in ICONE_LAVORAZIONI.items():
+        if parola in nome_normalizzato:
+            return DIR_ICONE / file
+    return DIR_ICONE / "altro.svg"
+
+
 # --- Registrazione -----------------------------------------------------------
 
 def pagina_registra(u: dict, squadra: str) -> None:
@@ -106,16 +117,20 @@ def pagina_registra(u: dict, squadra: str) -> None:
     with st.form("registrazione"):
         st.markdown("**Lavorazioni svolte**")
         scelte = {}
+        colonne = st.columns(2)
         for i, lav in enumerate(lavorazioni):
-            fatta = st.checkbox(lav["nome"], key=f"lav_{chiave}_{i}")
-            quantita = 0.0
-            if lav["unita"]:
-                quantita = st.number_input(
-                    f"Quantità – {lav['nome']} ({lav['unita']}) [opzionale]",
-                    min_value=0.0,
-                    step=1.0,
-                    key=f"q_{chiave}_{i}",
-                )
+            with colonne[i % len(colonne)]:
+                with st.container(border=True):
+                    st.image(str(icona_lavorazione(lav["nome"])), width=120)
+                    fatta = st.checkbox(lav["nome"], key=f"lav_{chiave}_{i}")
+                    quantita = 0.0
+                    if lav["unita"]:
+                        quantita = st.number_input(
+                            f"Quantità ({lav['unita']}) [opzionale]",
+                            min_value=0.0,
+                            step=1.0,
+                            key=f"q_{chiave}_{i}",
+                        )
             scelte[lav["nome"]] = (fatta, quantita)
         note = st.text_area("Note", height=80, key=f"note_{chiave}")
         invia = st.form_submit_button("Salva registrazione", type="primary")

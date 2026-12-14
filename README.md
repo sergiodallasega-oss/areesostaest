@@ -7,11 +7,12 @@ Ogni squadra vede e compila **solo** le proprie aree (tab `areesostaC1`, `areeso
 
 | File | Funzione |
 |---|---|
-| `app.py` | Interfaccia: accesso con PIN a 4 cifre, registrazione, riepilogo di oggi, dashboard |
+| `app.py` | Interfaccia: accesso, registrazione con icone delle lavorazioni, riepilogo di oggi, dashboard |
 | `sheets.py` | Client verso la Web App Google Apps Script |
 | `auth.py` | Validazione PIN a 4 cifre e controllo hash PBKDF2 |
 | `geo.py` | Lettura delle coordinate e calcolo delle distanze |
 | `config.py` | Nomi dei fogli, squadre, lavorazioni predefinite |
+| `assets/lavorazioni/` | Icone SVG selezionabili per le lavorazioni |
 | `genera_hash.py` | Crea l'hash di un PIN a 4 cifre da incollare nel foglio Utenti |
 | `apps_script/Codice.gs` | Script da incollare in Estensioni → Apps Script del Google Sheet |
 | `.streamlit/config.toml` | Tema |

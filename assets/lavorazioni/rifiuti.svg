@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" role="img" aria-labelledby="title">
+  <title id="title">Controllo rifiuti</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 46h64l-8 59H60z" fill="#20A789" stroke="#20A789" stroke-width="4"/>
+    <path d="M48 34h72l-3 13H51z" fill="#20A789" stroke="#20A789" stroke-width="3"/>
+    <path d="M68 34c0-8 7-14 16-14h12c9 0 16 6 16 14" fill="#20A789" stroke="#20A789" stroke-width="3"/>
+    <path d="m68 89 9-19 9 19zm25 0 9-19 9 19z" fill="#E8F6F2"/>
+    <circle cx="116" cy="96" r="20" fill="#F7FBFA" stroke="#355A71" stroke-width="7"/>
+    <path d="m130 111 19 19" fill="none" stroke="#355A71" stroke-width="7"/>
+    <path d="m106 96 8 8 15-17" fill="none" stroke="#20A789" stroke-width="5"/>
+  </g>
+</svg>
